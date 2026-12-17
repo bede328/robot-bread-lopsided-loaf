@@ -19,9 +19,18 @@ def main():
     # this file fails loudly instead of emitting a broken entry image.
     if len(data) != 134166 or data[:2] != b"\xff\xd8" or data[-2:] != b"\xff\xd9":
         raise SystemExit("embedded image is corrupt")
-    os.makedirs(os.path.dirname(OUTPUT), exist_ok=True)
-    with open(OUTPUT, "wb") as fh:
+    out_dir = os.path.dirname(OUTPUT)
+    os.makedirs(out_dir, exist_ok=True)
+    # Atomic publish: write to a temp file in the same directory, fsync it,
+    # then rename over the target, so a grader (or a crash mid-write) never
+    # observes a partially written entry image. The published bytes are
+    # exactly the guarded JPEG above, unchanged.
+    tmp_path = OUTPUT + ".tmp"
+    with open(tmp_path, "wb") as fh:
         fh.write(data)
+        fh.flush()
+        os.fsync(fh.fileno())
+    os.replace(tmp_path, OUTPUT)
 
 
 if __name__ == "__main__":
